@@ -1,12 +1,12 @@
 { "name": "main",
   "rows": [
     [{"label":"esc"},{"label":"ctrl"},{"label":"alt"},{"label":"main ▾","w":4},{"label":"hide","w":1.5},{"label":"compact","w":2}],
-    [{"label":"!"},{"label":"%"},{"label":"*"},{"label":"-"},{"label":"[]"},{"label":"+"},{"label":"\""},{"label":"<"},{"label":">"},{"label":"/"},{"label":"{}"}],
-    [{"label":"1"},{"label":"2"},{"label":"3"},{"label":"4"},{"label":"5"},{"label":"6"},{"label":"7"},{"label":"8"},{"label":"9"},{"label":"0"},{"label":"="}],
+    [{"label":"!","popup":["!=","!=="]},{"label":"%"},{"label":"*","popup":["**","*="]},{"label":"-","popup":["->","--","-="]},{"label":"[]","popup":["[","]"]},{"label":"+","popup":["++","+="]},{"label":"\"","popup":["'","`"]},{"label":"<","popup":["<=","<<","</"]},{"label":">","popup":[">=",">>"]},{"label":"/","popup":["//","/* */"]},{"label":"{}","popup":["{","}"]}],
+    [{"label":"1"},{"label":"2","popup":["@"]},{"label":"3"},{"label":"4","popup":["$"]},{"label":"5"},{"label":"6","popup":["^"]},{"label":"7","popup":["&","&&"]},{"label":"8"},{"label":"9","popup":["("]},{"label":"0","popup":[")"]},{"label":"=","popup":["=>","==","==="]}],
     [{"label":"q"},{"label":"w"},{"label":"e"},{"label":"r"},{"label":"t"},{"label":"y"},{"label":"u"},{"label":"i"},{"label":"o"},{"label":"p"}],
-    [{"label":"a"},{"label":"s"},{"label":"d"},{"label":"f"},{"label":"g"},{"label":"h"},{"label":"j"},{"label":"k"},{"label":"l"},{"label":"()"}],
+    [{"label":"a"},{"label":"s"},{"label":"d"},{"label":"f"},{"label":"g"},{"label":"h"},{"label":"j"},{"label":"k"},{"label":"l"},{"label":"()","popup":["(",")"]}],
     [{"label":"shift","w":1.5},{"label":"z"},{"label":"x"},{"label":"c"},{"label":"v"},{"label":"b"},{"label":"n"},{"label":"m"},{"label":"bksp","w":1.5}],
-    [{"label":"tab","w":1.5},{"label":"_"},{"label":":"},{"label":"space","w":3},{"label":","},{"label":"."},{"label":"enter","w":1.5}],
-    [{"label":"undo","w":2},{"label":"redo","w":2},{"label":"#","w":2},{"label":"copy","w":2},{"label":"paste","w":2}]
+    [{"label":"tab","w":1.5,"snippets":true},{"label":"_","popup":["|","||","|>","\\","~"]},{"label":":","popup":[";","::"]},{"label":"space","w":3},{"label":","},{"label":".","popup":["?","..."]},{"label":"enter","w":1.5}],
+    [{"label":"undo","w":2},{"label":"redo","w":2},{"label":"#","w":2},{"label":"copy","w":2,"popup":[{"label":"word","action":"select.word"},{"label":"line","action":"select.line"},{"label":"all","action":"select.all"},{"label":"dup","action":"line.duplicate"}]},{"label":"paste","w":2,"popup":[{"label":"clip","action":"clip.open"},{"label":"camel","action":"case.camel"},{"label":"snake","action":"case.snake"},{"label":"kebab","action":"case.kebab"},{"label":"UPPER","action":"case.upper"}]}]
   ]
 }

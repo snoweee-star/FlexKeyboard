@@ -16,11 +16,24 @@ sealed interface GestureEvent<out K> {
     /** Move the cursor: dx positive = right, negative = left; dy positive = down, negative = up. Both are step counts. */
     data class CursorMove(val dx: Int, val dy: Int) : GestureEvent<Nothing>
     data object CursorEnd : GestureEvent<Nothing>
+    /** The pointer held still on a key with a popup: show it. The view tracks the finger from here. */
+    data class PopupStart<K>(val pointerId: Int, val key: K) : GestureEvent<K>
+    /** The finger lifted while the popup was open: the view commits the item under the finger. */
+    data class PopupEnd<K>(val pointerId: Int, val key: K) : GestureEvent<K>
+    /** A pointer on a swipe-left key (bksp) moved left past the slop: swipe-delete begins. */
+    data class SwipeStart(val pointerId: Int) : GestureEvent<Nothing>
+    /** How far left of the touch-down point the finger is, in px (0 = back at the start). */
+    data class SwipeMove(val pointerId: Int, val distance: Float) : GestureEvent<Nothing>
+    /** Finger lifted: apply the swipe. */
+    data class SwipeEnd(val pointerId: Int) : GestureEvent<Nothing>
+    /** The touch was cancelled: discard the swipe. */
+    data class SwipeCancel(val pointerId: Int) : GestureEvent<Nothing>
 }
 
 /**
- * Per-pointer state machine: PENDING -> TYPE (up) | CURSOR (moved past slop).
- * POPUP comes in a later phase.
+ * Per-pointer state machine: PENDING -> TYPE (up) | CURSOR (moved past slop) | POPUP
+ * (the view calls [holdElapsed] after the hold delay and the key has a popup).
+ * In POPUP the engine ignores movement; the view picks the item and commits it on [PopupEnd].
  *
  * Cursor feel:
  * - Motion accumulates fractionally (no lost sub-step movement).
@@ -42,8 +55,13 @@ class GestureEngine<K : Any>(
     /** Keyboard width in px, for the edge zones. 0 = edge repeat off. */
     var viewWidth = 0f
 
-    private class Pointer<K>(val key: K?, val x0: Float, val y0: Float, val slop: Float, t: Long) {
+    private class Pointer<K>(
+        val key: K?, val x0: Float, val y0: Float, val slop: Float, t: Long, val hasPopup: Boolean,
+        val swipeLeft: Boolean,
+    ) {
         var cursor = false
+        var swiping = false
+        var popup = false
         var startX = 0f // x when cursor mode began
         var lastX = x0
         var lastY = y0
@@ -58,17 +76,40 @@ class GestureEngine<K : Any>(
     /** True while any pointer is dragging the cursor. */
     val cursorActive get() = pointers.values.any { it.cursor }
 
-    fun down(id: Int, x: Float, y: Float, key: K?, keyWidth: Float, t: Long): List<GestureEvent<K>> {
-        pointers[id] = Pointer(key, x, y, keyWidth * slopFraction, t)
+    fun down(
+        id: Int, x: Float, y: Float, key: K?, keyWidth: Float, t: Long, hasPopup: Boolean = false,
+        swipeLeft: Boolean = false,
+    ): List<GestureEvent<K>> {
+        pointers[id] = Pointer(key, x, y, keyWidth * slopFraction, t, hasPopup, swipeLeft)
         return listOf(GestureEvent.Press(id, key))
+    }
+
+    /** The hold delay passed. Opens the popup if the pointer is still a pending press on a popup key. */
+    fun holdElapsed(id: Int): List<GestureEvent<K>> {
+        val p = pointers[id] ?: return emptyList()
+        val key = p.key
+        if (p.cursor || p.popup || !p.hasPopup || key == null) return emptyList()
+        p.popup = true
+        return listOf(GestureEvent.PopupStart(id, key))
     }
 
     fun move(id: Int, x: Float, y: Float, t: Long): List<GestureEvent<K>> {
         val p = pointers[id] ?: return emptyList()
+        if (p.popup) return emptyList()
+        if (p.swiping) return listOf(GestureEvent.SwipeMove(id, maxOf(0f, p.x0 - x)))
         if (!p.cursor) {
             val dx = x - p.x0
             val dy = y - p.y0
             if (dx * dx + dy * dy <= p.slop * p.slop) return emptyList()
+            // A mostly-leftward move on a swipe-left key (bksp) is swipe-delete, not a cursor drag.
+            if (p.swipeLeft && dx < 0 && -dx >= abs(dy)) {
+                p.swiping = true
+                return listOf(
+                    GestureEvent.Release(id),
+                    GestureEvent.SwipeStart(id),
+                    GestureEvent.SwipeMove(id, -dx),
+                )
+            }
             p.cursor = true
             p.startX = x
             p.lastX = x
@@ -106,6 +147,8 @@ class GestureEngine<K : Any>(
 
     fun up(id: Int): List<GestureEvent<K>> {
         val p = pointers.remove(id) ?: return emptyList()
+        if (p.popup) return listOf(GestureEvent.PopupEnd(id, p.key!!), GestureEvent.Release(id))
+        if (p.swiping) return listOf(GestureEvent.SwipeEnd(id))
         return if (p.cursor) listOf(GestureEvent.CursorEnd)
         else buildList {
             add(GestureEvent.Release(id))
@@ -115,6 +158,7 @@ class GestureEngine<K : Any>(
 
     fun cancel(id: Int): List<GestureEvent<K>> {
         val p = pointers.remove(id) ?: return emptyList()
+        if (p.swiping) return listOf(GestureEvent.SwipeCancel(id))
         return if (p.cursor) listOf(GestureEvent.CursorEnd) else listOf(GestureEvent.Release(id))
     }
 
