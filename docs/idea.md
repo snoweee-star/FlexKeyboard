@@ -1,0 +1,1 @@
+- swipe backspace to delete key, words, whole line by how long swipe gesture 
