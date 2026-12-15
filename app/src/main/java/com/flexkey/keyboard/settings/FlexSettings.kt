@@ -9,7 +9,12 @@ enum class IndentUnit(val text: String, val label: String) {
     TAB("\t", "Tab"),
 }
 
-enum class KeyboardTheme(val label: String) { DARK("Dark"), LIGHT("Light") }
+enum class KeyboardTheme(val label: String) {
+    DARK("Dark"),
+    LIGHT("Light"),
+    AMOLED("Black"),
+    SOLARIZED("Solarized"),
+}
 
 /** Which built-in snippet pack the `tab` hold-popup offers (FR-32). */
 enum class SnippetPack(val label: String) {
@@ -25,6 +30,7 @@ object SettingsRange {
     val stepDp = 10f..40f
     val heightPercent = 60..140
     val sidePaddingDp = 0f..30f
+    val bottomPaddingDp = 0f..64f
 }
 
 /**
@@ -37,6 +43,8 @@ data class FlexSettings(
     val haptic: Boolean = true,
     val heightPercent: Int = 100,
     val sidePaddingDp: Float = 10f,
+    /** Empty strip under the keys, for ROMs (e.g. LineageOS) whose navigation bar overlaps the keyboard. 0 = none. */
+    val bottomPaddingDp: Float = 0f,
     val indent: IndentUnit = IndentUnit.TWO_SPACES,
     val theme: KeyboardTheme = KeyboardTheme.DARK,
     val snippetPack: SnippetPack = SnippetPack.KOTLIN,
@@ -44,4 +52,8 @@ data class FlexSettings(
     val recordOtherApps: Boolean = false,
     /** Per-app profile choices by package name; apps not listed use the built-in rules (FR-40). */
     val profileOverrides: Map<String, ProfileKind> = emptyMap(),
+    /** Active layout preset (`main`, `dev`, `terminal`, `vim`, `markdown`); changed from the top bar or Settings. */
+    val layoutName: String = "main",
+    /** Compact mode hides the symbol row (R1) and the action row (R7). */
+    val compact: Boolean = false,
 )

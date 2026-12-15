@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.flexkey.keyboard.editor.LayoutEditorActivity
 import com.flexkey.keyboard.layout.LayoutException
 import com.flexkey.keyboard.layout.LayoutRepository
+import com.flexkey.keyboard.profile.Presets
 import com.flexkey.keyboard.profile.ProfileKind
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -100,9 +101,38 @@ private fun SettingsScreen(store: SettingsStore, resumeTick: Int) {
             SettingsRange.heightPercent.first.toFloat()..SettingsRange.heightPercent.last.toFloat(),
         ) { update(s.copy(heightPercent = ((it / 5).roundToInt() * 5))) }
         SliderRow(
-            "Side padding", "${s.sidePaddingDp.roundToInt()} dp (touches here hit no key)",
+            "Side padding", "${s.sidePaddingDp.roundToInt()} dp",
             s.sidePaddingDp, SettingsRange.sidePaddingDp,
+            hint = "Touches in the left and right margin hit no key.",
         ) { update(s.copy(sidePaddingDp = it.roundToInt().toFloat())) }
+
+        SliderRow(
+            "Bottom padding", "${s.bottomPaddingDp.roundToInt()} dp",
+            s.bottomPaddingDp, SettingsRange.bottomPaddingDp,
+            hint = "Raise it if the system navigation bar covers the bottom row of the keyboard.",
+        ) { update(s.copy(bottomPaddingDp = it.roundToInt().toFloat())) }
+
+        Text("Layout preset (also on the top bar: tap main ▾)")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Presets.names.forEach { n ->
+                FilterChip(
+                    selected = s.layoutName == n,
+                    onClick = { update(s.copy(layoutName = n)) },
+                    label = { Text(n) },
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Compact mode")
+                Text(
+                    "Hides the symbol row and the action row (also the compact key on the top bar).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = s.compact, onCheckedChange = { update(s.copy(compact = it)) })
+        }
 
         Section("Editing")
         Text("Indent unit")
@@ -313,12 +343,17 @@ private fun SliderRow(
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    hint: String? = null,
     onChange: (Float) -> Unit,
 ) {
     Column {
         Row(Modifier.fillMaxWidth()) {
             Text(title, Modifier.weight(1f))
-            Text(valueText, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(valueText, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        // A long explanation goes on its own line: beside the title it squeezed the title into a vertical strip.
+        hint?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(value = value, onValueChange = onChange, valueRange = range)
     }

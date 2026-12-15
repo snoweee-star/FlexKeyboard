@@ -52,16 +52,7 @@ object Profiles {
     }
 
     /** The terminal layout: the normal layout plus a row of `| ~ $`, the arrow keys, Home and End. */
-    fun terminalLayout(base: Layout): Layout = base.copy(
-        rows = base.rows + listOf(
-            listOf(
-                Key("|"), Key("~"), Key("$"),
-                Key("←", action = "key.left"), Key("↓", action = "key.down"),
-                Key("↑", action = "key.up"), Key("→", action = "key.right"),
-                Key("home", action = "key.home"), Key("end", action = "key.end"),
-            ),
-        ),
-    )
+    fun terminalLayout(base: Layout): Layout = Presets.apply(base, "terminal")
 
     // Overrides are stored as lines of "package=KIND".
     fun encode(overrides: Map<String, ProfileKind>): String =

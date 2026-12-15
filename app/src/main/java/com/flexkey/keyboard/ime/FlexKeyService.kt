@@ -13,6 +13,7 @@ import android.view.inputmethod.InputConnection
 import android.widget.Toast
 import com.flexkey.keyboard.clip.ClipboardHistory
 import com.flexkey.keyboard.layout.LayoutRepository
+import com.flexkey.keyboard.profile.Presets
 import com.flexkey.keyboard.profile.ProfileKind
 import com.flexkey.keyboard.profile.Profiles
 import com.flexkey.keyboard.profile.TextRules
@@ -39,6 +40,7 @@ class FlexKeyService : InputMethodService() {
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         settings = store.load()
         view?.settings = settings
+        publishMods() // compact is shown as active
         val rev = store.layoutRevision()
         if (rev != seenLayoutRevision) { // a layout was imported or reset in the settings screen
             seenLayoutRevision = rev
@@ -63,11 +65,24 @@ class FlexKeyService : InputMethodService() {
     private fun layoutFor(s: FlexSettings): Layout {
         val base = baseLayout ?: loadBaseLayout()
         val items = Snippets.pack(s.snippetPack).mapIndexed { i, sn -> PopupItem(sn.label, action = "snippet:$i") }
-        val layout = base.copy(rows = base.rows.map { row ->
-            row.map { key -> if (key.snippets) key.copy(popup = items) else key }
+        val layoutItems = Presets.names.map { PopupItem(it, action = "layout:$it") }
+        // Compact mode (FR-45) hides the symbol row (R1) and the action row (the last one).
+        val last = base.rows.lastIndex
+        val rows = if (s.compact && base.rows.size >= 5) base.rows.filterIndexed { i, _ -> i != 1 && i != last } else base.rows
+        val layout = base.copy(rows = rows.map { row ->
+            row.map { key ->
+                when {
+                    key.snippets -> key.copy(popup = items)
+                    // The top bar's layout switcher shows the active layout and lists them on hold.
+                    key.id == "main ▾" || key.id == "layout.switch" ->
+                        key.copy(label = "${s.layoutName} ▾", action = "layout.switch", popup = layoutItems)
+                    else -> key
+                }
+            }
         })
-        // Terminal apps get an extra row with | ~ $ and the arrow keys (FR-40).
-        return if (profile == ProfileKind.TERMINAL) Profiles.terminalLayout(layout) else layout
+        val withPreset = Presets.apply(layout, s.layoutName)
+        // Terminal apps get an extra row with | ~ $ and the arrow keys (FR-40), unless a preset already adds one.
+        return if (profile == ProfileKind.TERMINAL && s.layoutName == Presets.MAIN) Profiles.terminalLayout(withPreset) else withPreset
     }
 
     // --- App profiles (FR-40): chosen from the focused app's package name each time input starts ---
@@ -149,7 +164,7 @@ class FlexKeyService : InputMethodService() {
         KeyboardView(this, layoutFor(settings), ::onKeyTap, ::onCursorMove, ::onCursorEnd, ::onPopupPick, swipeDelete, clipPanel).also {
             view = it
             it.settings = settings
-            it.modifiers = mods.toMap()
+            it.modifiers = modifiersNow()
         }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -162,7 +177,11 @@ class FlexKeyService : InputMethodService() {
     }
 
     private fun on(name: String) = mods.getValue(name) != ShiftState.OFF
-    private fun publishMods() { view?.modifiers = mods.toMap() }
+    /** Modifier states for the view, plus `compact` shown as active (highlighted) while compact mode is on. */
+    private fun modifiersNow(): Map<String, ShiftState> =
+        mods.toMap() + ("compact" to if (settings.compact) ShiftState.LOCKED else ShiftState.OFF)
+
+    private fun publishMods() { view?.modifiers = modifiersNow() }
 
     /** Tap = one-shot, double-tap = lock, tap again = off. */
     private fun onModTap(name: String) {
@@ -192,7 +211,8 @@ class FlexKeyService : InputMethodService() {
         when (id) {
             "shift", "ctrl", "alt" -> onModTap(id)
             "hide" -> requestHideSelf(0)
-            "compact", "main ▾" -> Unit // phase 22
+            "compact" -> store.save(settings.copy(compact = !settings.compact)) // FR-45; the pref listener applies it
+            "main ▾", "layout.switch" -> store.save(settings.copy(layoutName = Presets.next(settings.layoutName)))
             "esc" -> { sendKey(ic, KeyEvent.KEYCODE_ESCAPE, ctrlAltMeta()); consumeOneShots() }
             "bksp" -> backspace(ic)
             "enter" -> enter(ic)
@@ -361,7 +381,11 @@ class FlexKeyService : InputMethodService() {
             "case.snake" -> convertSelection(ic, TextOps.CaseStyle.SNAKE)
             "case.kebab" -> convertSelection(ic, TextOps.CaseStyle.KEBAB)
             "case.upper" -> convertSelection(ic, TextOps.CaseStyle.UPPER)
-            else -> if (action.startsWith("snippet:")) insertSnippet(ic, action.removePrefix("snippet:").toIntOrNull())
+            else -> when {
+                action.startsWith("snippet:") -> insertSnippet(ic, action.removePrefix("snippet:").toIntOrNull())
+                action.startsWith("layout:") -> action.removePrefix("layout:").takeIf { it in Presets.names }
+                    ?.let { store.save(settings.copy(layoutName = it)) }
+            }
         }
         consumeOneShots()
     }

@@ -44,6 +44,8 @@ class KeyboardView(
     private var rowHeight = 40 * dp // x heightPercent (settings)
     private val gap = 1.5f * dp
     private var sidePad = 0f // settings
+    private var bottomPad = 0f // settings: empty strip under the keys (for ROMs whose navigation bar overlaps the keyboard)
+    private val contentHeight get() = height - bottomPad // the part of the view that holds keys
 
     private val keyPaint = Paint().apply { color = Color.rgb(70, 70, 74) }
     private val dimPaint = Paint().apply { color = Color.rgb(52, 52, 55) }
@@ -135,7 +137,7 @@ class KeyboardView(
     private fun closeRect() = RectF(width - sidePad - 76 * dp, 3 * dp, width - sidePad - 2 * dp, rowHeight - 3 * dp)
     private fun clearRect() = closeRect().let { RectF(it.left - 82 * dp, it.top, it.left - 6 * dp, it.bottom) }
 
-    private fun panelScrollMax(count: Int) = maxOf(0f, count * rowHeight - (height - rowHeight))
+    private fun panelScrollMax(count: Int) = maxOf(0f, count * rowHeight - (contentHeight - rowHeight))
 
     private fun panelTouch(e: MotionEvent): Boolean {
         val items = clipItems ?: return false
@@ -197,7 +199,7 @@ class KeyboardView(
             canvas.drawText(label, r.centerX(), headerY, textPaint)
         }
         canvas.save()
-        canvas.clipRect(0f, rowHeight, width.toFloat(), height.toFloat())
+        canvas.clipRect(0f, rowHeight, width.toFloat(), contentHeight)
         if (items.isEmpty()) {
             canvas.drawText("Nothing copied yet", width / 2f, rowHeight * 2, textPaint)
         }
@@ -205,7 +207,7 @@ class KeyboardView(
         val textW = width - 2 * sidePad - 20 * dp
         items.forEachIndexed { i, s ->
             val top = rowHeight + i * rowHeight - clipScroll
-            if (top + rowHeight < rowHeight || top > height) return@forEachIndexed
+            if (top + rowHeight < rowHeight || top > contentHeight) return@forEachIndexed
             canvas.drawRect(sidePad + gap, top + gap, width - sidePad - gap, top + rowHeight - gap, keyPaint)
             val y = top + rowHeight / 2 - (textPaint.ascent() + textPaint.descent()) / 2
             canvas.drawText(clipPreview(s, textW), sidePad + 10 * dp, y, textPaint)
@@ -332,16 +334,33 @@ class KeyboardView(
         text = Color.rgb(30, 30, 34), popupBg = Color.rgb(240, 241, 245), overlay = Color.rgb(40, 70, 140),
     )
 
+    private val amoledPalette = Palette(
+        bg = Color.BLACK, key = Color.rgb(28, 28, 30), dim = Color.rgb(16, 16, 18),
+        pressed = Color.rgb(90, 120, 190), once = Color.rgb(70, 90, 130), locked = Color.rgb(50, 115, 80),
+        text = Color.WHITE, popupBg = Color.rgb(18, 18, 20), overlay = Color.rgb(150, 180, 235),
+    )
+    private val solarizedPalette = Palette(
+        bg = Color.rgb(0, 43, 54), key = Color.rgb(7, 54, 66), dim = Color.rgb(3, 48, 60),
+        pressed = Color.rgb(38, 139, 210), once = Color.rgb(42, 100, 130), locked = Color.rgb(133, 153, 0),
+        text = Color.rgb(147, 161, 161), popupBg = Color.rgb(0, 34, 43), overlay = Color.rgb(38, 139, 210),
+    )
+
     private var palette = darkPalette
 
     private fun applySettings() {
         val s = settings
         rowHeight = 40 * dp * s.heightPercent / 100f
         sidePad = s.sidePaddingDp * dp
+        bottomPad = s.bottomPaddingDp * dp
         labelScale.clear() // key widths depend on the side padding
         engine =GestureEngine<Key>(stepPx = s.stepDp * dp, slopFraction = s.slop, edgePx = 22 * dp)
             .also { it.viewWidth = width.toFloat() }
-        val p = if (s.theme == KeyboardTheme.LIGHT) lightPalette else darkPalette
+        val p = when (s.theme) {
+            KeyboardTheme.DARK -> darkPalette
+            KeyboardTheme.LIGHT -> lightPalette
+            KeyboardTheme.AMOLED -> amoledPalette
+            KeyboardTheme.SOLARIZED -> solarizedPalette
+        }
         palette = p
         keyPaint.color = p.key
         dimPaint.color = p.dim
@@ -366,7 +385,7 @@ class KeyboardView(
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         setMeasuredDimension(
             MeasureSpec.getSize(widthSpec),
-            (rowHeight * layout.rows.size).toInt(),
+            (rowHeight * layout.rows.size + bottomPad).toInt(),
         )
     }
 
@@ -537,7 +556,7 @@ class KeyboardView(
             val selecting = shifted || pressed.values.any { it?.id == "shift" }
             val label = swipeLabel ?: if (selecting) "◀  select  ▶" else "◀  cursor  ▶"
             val oy = -(overlayPaint.ascent() + overlayPaint.descent()) / 2
-            canvas.drawText(label, width / 2f, height / 2f + oy, overlayPaint)
+            canvas.drawText(label, width / 2f, contentHeight / 2f + oy, overlayPaint)
         }
         textPaint.alpha = 255
         val corner = 6 * dp

@@ -31,6 +31,8 @@ object ActionCatalog {
         ActionInfo("case.kebab", "Convert selection to kebab-case"),
         ActionInfo("case.upper", "Convert selection to UPPER_CASE"),
         ActionInfo("clip.open", "Clipboard history"),
+        ActionInfo("compact", "Compact mode on/off"),
+        ActionInfo("layout.switch", "Switch layout (tap = next, hold = pick)"),
         ActionInfo("key.left", "Arrow left"),
         ActionInfo("key.right", "Arrow right"),
         ActionInfo("key.up", "Arrow up"),
